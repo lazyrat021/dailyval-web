@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VALSHOP — 特戰英豪每日商店查詢</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">V</div>
+        <div>
+          <div class="brand-title">VALSHOP <span class="brand-tag">DAILY</span></div>
+          <div class="brand-sub" data-i18n="brandSub">特戰英豪每日商店 & 夜市查詢</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="zh-TW">繁中</button>
+          <button type="button" class="lang-btn" data-lang="en-US">EN</button>
+        </div>
+        <button type="button" id="btnSwitchAccount" class="btn-ghost hidden" data-i18n="switchAccount">
+          切換帳號 / 登出
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Connect / Login View -->
+    <section id="loginView" class="login-view">
+      <div class="hero-copy">
+        <div class="pill-badge">
+          <span class="dot"></span>
+          <span data-i18n="localSecureBadge">100% 本機運行・不經第三方伺服器</span>
+        </div>
+        <h1 data-i18n="heroTitle">不用開遊戲，隨時查看今日商店造型</h1>
+        <p data-i18n="heroDesc">
+          仿 DailyVal 極簡風格設計。透過 Riot 官方登入頁取得暫時授權網址，即可查詢你的每日 4 把造型、夜市折扣與錢包餘額。
+        </p>
+      </div>
+
+      <div class="connect-card">
+        <div class="step-row">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h2 data-i18n="step1Title">前往 Riot 官方頁面登入</h2>
+            <p data-i18n="step1Desc">點擊下方按鈕開啟 Riot 官方登入頁（支援二階段驗證）。登入成功後頁面會跳轉至 playvalorant.com（畫面可能顯示 404 或空白，屬正常現象）。</p>
+            <a id="riotLoginLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary btn-riot">
+              <span data-i18n="openRiotLogin">開啟 Riot 官方登入頁</span>
+              <span class="arrow">↗</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="step-divider"></div>
+
+        <div class="step-row">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h2 data-i18n="step2Title">貼上登入後的完整網址</h2>
+            <p data-i18n="step2Desc">複製跳轉後瀏覽器網址列的完整內容（包含 <code>#access_token=...</code>）並貼到下方。</p>
+
+            <form id="shopForm" class="shop-form">
+              <label class="sr-only" for="redirectUrlInput">Riot Redirect URL</label>
+              <textarea
+                id="redirectUrlInput"
+                rows="3"
+                placeholder="https://playvalorant.com/opt_in#access_token=eyJ...&id_token=..."
+                spellcheck="false"
+                autocomplete="off"
+              ></textarea>
+
+              <div id="proxyConfigWrap" class="proxy-config hidden">
+                <label for="proxyUrlInput" data-i18n="proxyLabel">
+                  遠端查詢代理網址（靜態網頁模式必填，例如 Cloudflare Worker URL）
+                </label>
+                <input
+                  type="url"
+                  id="proxyUrlInput"
+                  placeholder="https://your-valshop-worker.your-name.workers.dev"
+                  autocomplete="off"
+                />
+                <div class="proxy-hint" data-i18n="proxyHint">
+                  因 Riot API 阻擋瀏覽器跨網域（CORS）請求，在 GitHub Pages 上查詢真實帳號需搭配本機 <code>start.bat</code> 或免費 Cloudflare Worker 代理；預覽示範（Demo）可直接點擊使用。
+                </div>
+              </div>
+
+              <div class="form-controls">
+                <div class="shard-select-wrap">
+                  <label for="shardSelect" data-i18n="regionLabel">伺服器區域</label>
+                  <select id="shardSelect">
+                    <option value="auto" data-i18n="regionAuto">自動偵測（推薦）</option>
+                    <option value="ap">AP（亞太 / 台灣 / 日韓以外亞洲）</option>
+                    <option value="kr">KR（韓國）</option>
+                    <option value="na">NA（北美 / 拉美 / 巴西）</option>
+                    <option value="eu">EU（歐洲）</option>
+                  </select>
+                </div>
+
+                <div class="form-buttons">
+                  <button type="submit" id="btnFetchShop" class="btn-primary">
+                    <span class="btn-label" data-i18n="checkShopBtn">查詢今日商店</span>
+                  </button>
+                  <button type="button" id="btnDemoMode" class="btn-secondary" data-i18n="demoModeBtn">
+                    預覽示範（Demo）
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+          </div>
+        </div>
+
+        <div class="security-note">
+          <strong data-i18n="securityTitle">安全性說明：</strong>
+          <span data-i18n="securityDesc">你的密碼僅輸入於 Riot 官方網域，本程式僅在本機解析暫時性 Token（約 1 小時後自動失效）並直接向 Riot API 查詢商店，不會寫入硬碟或上傳任何資料。</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard / Shop View -->
+    <section id="shopView" class="shop-view hidden">
+      <!-- Demo Notice Banner -->
+      <div id="demoBanner" class="demo-banner hidden">
+        <div>
+          <strong data-i18n="demoActiveTitle">目前為預覽示範模式（Demo）</strong>
+          <span data-i18n="demoActiveDesc"> — 顯示的是從 Valorant 官方資料庫即時載入的隨機範例造型。</span>
+        </div>
+        <button type="button" id="btnDemoToLive" class="btn-small" data-i18n="connectRealBtn">
+          改用我的 Riot 帳號查詢
+        </button>
+      </div>
+
+      <!-- Profile & Wallet Strip -->
+      <div class="profile-strip">
+        <div class="account-card">
+          <div class="avatar-badge" id="accountAvatar">V</div>
+          <div class="account-meta">
+            <div class="account-name-row">
+              <span id="accountName" class="account-name">Player</span>
+              <span id="accountTag" class="account-tag">#TAG</span>
+              <span id="accountRegion" class="region-pill">AP</span>
+            </div>
+            <div class="account-sub">
+              <span id="lastUpdatedText">已更新</span>
+              <button type="button" id="btnRefreshShop" class="inline-refresh" data-i18n="refreshBtn">↻ 重新整理</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="wallet-strip">
+          <div class="wallet-chip wallet-vp">
+            <img id="iconVP" class="currency-icon" alt="VP" />
+            <div class="wallet-info">
+              <span class="wallet-label">VP</span>
+              <span id="walletVP" class="wallet-val">--</span>
+            </div>
+          </div>
+          <div class="wallet-chip wallet-rp">
+            <img id="iconRP" class="currency-icon" alt="RP" />
+            <div class="wallet-info">
+              <span class="wallet-label">RP</span>
+              <span id="walletRP" class="wallet-val">--</span>
+            </div>
+          </div>
+          <div class="wallet-chip wallet-kc">
+            <img id="iconKC" class="currency-icon" alt="KC" />
+            <div class="wallet-info">
+              <span class="wallet-label">KC</span>
+              <span id="walletKC" class="wallet-val">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Store Section -->
+      <div class="section-block">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title" data-i18n="dailyShopTitle">今日每日商店</h2>
+            <span class="section-count" data-i18n="dailyOffersCount">4 項輪替造型</span>
+          </div>
+          <div class="countdown-box">
+            <span class="countdown-label" data-i18n="resetsIn">距離刷新</span>
+            <span id="dailyCountdown" class="countdown-time">--:--:--</span>
+          </div>
+        </div>
+
+        <div id="dailyGrid" class="daily-grid"></div>
+      </div>
+
+      <!-- Night Market Section -->
+      <div class="section-block">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">
+              <span class="nm-spark">✦</span>
+              <span data-i18n="nightMarketTitle">夜市 Night Market</span>
+            </h2>
+            <span id="nmStatusPill" class="section-count"></span>
+          </div>
+
+          <div class="nm-actions">
+            <button type="button" id="btnRevealAll" class="btn-small hidden" data-i18n="revealAllBtn">
+              全部翻牌
+            </button>
+            <div id="nmCountdownBox" class="countdown-box countdown-nm hidden">
+              <span class="countdown-label" data-i18n="endsIn">距離結束</span>
+              <span id="nmCountdown" class="countdown-time">--</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="nmInactiveBox" class="nm-inactive hidden">
+          <span data-i18n="nmInactiveText">目前尚未開放夜市活動，開放期間將自動顯示 6 張專屬折扣卡。</span>
+        </div>
+
+        <div id="nightMarketGrid" class="nm-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Skin Detail Modal -->
+  <div id="skinModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalSkinTitle">
+    <div class="modal-card">
+      <button type="button" id="btnCloseModal" class="modal-close" aria-label="Close">✕</button>
+      <div class="modal-header">
+        <div class="modal-tier" id="modalTier"></div>
+        <h3 id="modalSkinTitle" class="modal-title"></h3>
+        <div id="modalPrice" class="modal-price"></div>
+      </div>
+
+      <div class="modal-stage">
+        <img id="modalSkinImage" src="" alt="" class="modal-skin-img" />
+        <video id="modalVideo" class="modal-video hidden" controls playsinline></video>
+      </div>
+
+      <div id="modalChromasWrap" class="modal-section hidden">
+        <div class="modal-section-label" data-i18n="chromasLabel">炫彩樣式</div>
+        <div id="modalChromas" class="chroma-row"></div>
+      </div>
+
+      <div id="modalLevelsWrap" class="modal-section hidden">
+        <div class="modal-section-label" data-i18n="levelsLabel">升級特效預覽</div>
+        <div id="modalLevels" class="level-row"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <div id="loadingText" class="loading-text" data-i18n="loadingShop">正在向 Riot 伺服器讀取今日商店...</div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
